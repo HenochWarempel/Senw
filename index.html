@@ -114,7 +114,7 @@ body.locked .bar,body.locked main,body.locked .hd p{display:none}
     <button class="chip" data-f="own" aria-pressed="false">In bezit</button>
     <button class="chip" data-f="miss" aria-pressed="false">Ontbreekt</button>
     <span class="sp"></span>
-    <button class="chip syncbtn" id="setb" type="button">⚙ Sheet<span class="dot" id="dot"></span></button>
+    <button class="chip syncbtn" id="setb" type="button" style="display:none">↻ Wachtrij<span class="dot" id="dot"></span></button>
   </div>
   <div class="stat" id="stat"></div><div class="prog"><i id="pb" style="width:0"></i></div>
 </div></div>
@@ -137,24 +137,27 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const norm=s=>s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim();
 CAT.forEach(a=>a.k=norm(a.t));
 
-const GATE={salt:"03e6ef1469d79ed80bac00cd9a7d6a9a",hash:"69e14fe18ab2de021ea9e52abadb99b8f17780532a2e02c3734e3ebef308e7c9",it:150000};
+const GATE={salt:"03e6ef1469d79ed80bac00cd9a7d6a9a",hash:"69e14fe18ab2de021ea9e52abadb99b8f17780532a2e02c3734e3ebef308e7c9",it:150000,s2:"feff2fb7b296466d8d423a0779474034",enc:"wXGyYpVCZ8BFbktIN7G1BafVb+B2GOsEvOpRmAZ5LLx0V/1PwEv3tFDVk/cEgy1hLe3EWzp3iFuByimdtEjpQrfPJF2qaWdPXC7CkaSy0d6x6VnwQS0Hb/PBaa0jO90195Jxu17ScYJ/dx3qj7mqO0NBltt0ptj9q6PVlCSk1+ZvY8ceMfFwcUOElg=="};
+let EXEC="";
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function decUrl(pw){const km=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);const k=await crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:unhex(GATE.s2),iterations:GATE.it},km,{name:"AES-GCM",length:256},false,["decrypt"]);const b=b64(GATE.enc);return new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},k,b.slice(12)))}
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
 const unhex=h=>new Uint8Array(h.match(/../g).map(x=>parseInt(x,16)));
 async function derive(pw){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveBits"]);return hex(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:unhex(GATE.salt),iterations:GATE.it},k,256))}
 function unlock(){document.body.classList.remove("locked")}
 (async()=>{
-  try{if(localStorage.getItem("sw.unlock")===GATE.hash){unlock();return}}catch(e){}
+  try{const x=localStorage.getItem("sw.exec");if(localStorage.getItem("sw.unlock")===GATE.hash&&x){EXEC=x;unlock();return}}catch(e){}
   $("#lkf").addEventListener("submit",async ev=>{
     ev.preventDefault();
     if(!(window.crypto&&crypto.subtle)){$("#er").textContent="Deze browser kan het wachtwoord niet controleren (open de pagina via https).";return}
     const d=await derive($("#pw").value);
-    if(d===GATE.hash){try{if($("#rem").checked)localStorage.setItem("sw.unlock",d)}catch(e){}unlock()}
+    if(d===GATE.hash){try{EXEC=await decUrl($("#pw").value)}catch(e){EXEC=""}try{if($("#rem").checked){localStorage.setItem("sw.unlock",d);localStorage.setItem("sw.exec",EXEC)}}catch(e){}unlock();flush()}
     else{$("#er").textContent="Onjuist wachtwoord";$("#pw").select()}
   });
 })();
 /* ---- opslag ---- */
 const KEY="sw.doldwaas.v1";
-let S={added:{},url:"",pending:[]};
+let S={added:{},pending:[]};
 try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const own=n=>{const o=S.added[n];if(o)return o.copies>0?o:null;const s=SEED.get(n);return s?{copies:s.copies,note:s.note||""}:null};
@@ -196,7 +199,7 @@ function render(){
   const LST=CAT.filter(a=>a.y),total=LST.length,have=LST.filter(a=>own(a.n)).length,dubbel=LST.reduce((s,a)=>{const o=own(a.n);return s+(o&&o.copies>1?o.copies-1:0)},0);
   $("#stat").textContent=`${have} van ${total} albums in bezit (${Math.round(have/total*100)}%) · ${total-have} ontbreken`+(dubbel?` · ${dubbel} dubbel`:"");
   $("#pb").style.width=(have/total*100)+"%";
-  const p=S.pending.length;const d=$("#dot");d.style.display=p?"flex":"none";d.textContent=p;
+  const p=S.pending.length;$("#setb").style.display=p?"":"none";const d=$("#dot");d.style.display=p?"flex":"none";d.textContent=p;
   $("#clr").style.display=query?"block":"none";
 }
 
@@ -268,7 +271,7 @@ function openAlbum(n){
    <div class="two"><label>Datum<input type="date" id="fd" value="${(entry&&entry.date)||today()}"></label>
    <label>Aantal exemplaren<div class="stepper"><button type="button" id="mn" aria-label="Minder">−</button><b id="cn">${copies}</b><button type="button" id="pl" aria-label="Meer">+</button></div></label></div>
    <label>Opmerking (waar gekocht, van wie gekregen…)<textarea id="fn" rows="2" placeholder="Bijv. Gekocht bij stripwinkel op de markt">${esc(o?o.note:"")}</textarea></label>
-   <div class="fine">${S.url?"Wordt ook toegevoegd aan je Google Sheet.":"Er is nog geen Google Sheet gekoppeld (zie ⚙ Sheet)."}</div>
+   <div class="fine">${EXEC?"Wordt ook toegevoegd aan je Google Sheet.":""}</div>
    <button class="btn" id="ok">${isNew?"Toevoegen aan mijn collectie":"Opslaan"}</button>
    ${isNew?"":'<button class="btn ghostb" id="rm">Uit collectie verwijderen</button>'}
    <button class="btn sec" id="cx">Annuleren</button>`;
@@ -290,11 +293,11 @@ dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close()});
 function queue(row){S.pending.push(row);save();flush()}
 let busy=false;
 async function flush(){
-  if(!S.url||busy||!S.pending.length)return;
+  if(!EXEC||busy||!S.pending.length)return;
   busy=true;
   try{
     while(S.pending.length){
-      await fetch(S.url,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(S.pending[0])});
+      await fetch(EXEC,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(S.pending[0])});
       S.pending.shift();save();render();
     }
     toast("Spreadsheet bijgewerkt ✓");
@@ -304,19 +307,16 @@ async function flush(){
 const TSV=r=>[r.datum,r.reeks,r.nr,r.titel,r.jaar,r.aantal,r.opmerking,r.actie].join("\t");
 $("#setb").onclick=()=>{
   const b=$("#sbody");
-  b.innerHTML=`<h2>Koppeling met Google Sheet</h2>
-  <div class="fine">Plak de web-app-URL van je Apps Script (eindigt op <code>/exec</code>). Daarna wordt elk nieuw album automatisch in je nieuwe spreadsheet gezet. Stappen staan in <code>SETUP-SPREADSHEET.md</code>.</div>
-  <label>Web-app-URL<input id="su" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(S.url)}"></label>
-  <button class="btn" id="ss">Opslaan</button>
-  <div class="fine"><b>Wachtrij:</b> ${S.pending.length} nog niet verzonden.</div>
-  ${S.pending.length?'<button class="btn sec" id="sf">Nu opnieuw verzenden</button><button class="btn sec" id="sc">Kopieer als tabel (plakken in Sheets)</button><button class="btn ghostb" id="sx">Wachtrij legen</button>':""}
-  <div class="fine">Werkt de koppeling niet in deze omgeving (sommige weergaves blokkeren verbindingen naar andere sites), dan kun je de wachtrij kopiëren en in je sheet plakken.</div>
+  b.innerHTML=`<h2>Wachtrij</h2>
+  <div class="fine">${S.pending.length} wijziging(en) zijn nog niet naar je Google Sheet gestuurd. Dat gebeurt automatisch zodra er verbinding is.</div>
+  <button class="btn" id="sf">Nu opnieuw verzenden</button>
+  <button class="btn sec" id="sc">Kopieer als tabel (plakken in Sheets)</button>
+  <button class="btn ghostb" id="sx">Wachtrij legen</button>
   <button class="btn sec" id="sk">Sluiten</button>`;
-  $("#ss").onclick=()=>{S.url=$("#su").value.trim();save();toast(S.url?"Koppeling opgeslagen":"Koppeling uitgezet");flush();$("#sdlg").close()};
   $("#sk").onclick=()=>$("#sdlg").close();
-  if($("#sf"))$("#sf").onclick=()=>{flush();$("#sdlg").close()};
-  if($("#sx"))$("#sx").onclick=()=>{S.pending=[];save();render();$("#sdlg").close()};
-  if($("#sc"))$("#sc").onclick=async()=>{const t=S.pending.map(TSV).join("\n");try{await navigator.clipboard.writeText(t);toast("Gekopieerd")}catch(e){const ta=document.createElement("textarea");ta.value=t;ta.style.cssText="width:100%;height:120px";b.appendChild(ta);ta.select();toast("Selecteer en kopieer de tekst hieronder")}};
+  $("#sf").onclick=()=>{flush();$("#sdlg").close()};
+  $("#sx").onclick=()=>{S.pending=[];save();render();$("#sdlg").close()};
+  $("#sc").onclick=async()=>{const t=S.pending.map(TSV).join("\n");try{await navigator.clipboard.writeText(t);toast("Gekopieerd")}catch(e){const ta=document.createElement("textarea");ta.value=t;ta.style.cssText="width:100%;height:120px";b.appendChild(ta);ta.select();toast("Selecteer en kopieer de tekst hieronder")}};
   $("#sdlg").showModal();
 };
 $("#sdlg").addEventListener("click",e=>{if(e.target===$("#sdlg"))$("#sdlg").close()});
