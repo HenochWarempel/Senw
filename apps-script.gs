@@ -1,6 +1,6 @@
 /**
  * Ontvangt albums vanuit "Suske & Wiske en de Doldwaze Database" en werkt blad "Collectie" bij.
- * Kolommen: Datum | Reeks | Nr | Titel | Jaar | Aantal | Opmerking | Actie
+ * Kolommen: Datum | Reeks | Nr | Titel | Jaar | Aantal | Bijzonderheden (kolom G) | Actie
  */
 const BLAD = "Collectie";
 
@@ -10,7 +10,7 @@ function doPost(e) {
   lock.waitLock(20000);
   try {
     const sh = SpreadsheetApp.getActive().getSheetByName(BLAD) || SpreadsheetApp.getActive().insertSheet(BLAD);
-    if (sh.getLastRow() === 0) sh.appendRow(["Datum","Reeks","Nr","Titel","Jaar","Aantal","Opmerking","Actie"]);
+    if (sh.getLastRow() === 0) sh.appendRow(["Datum","Reeks","Nr","Titel","Jaar","Aantal","Bijzonderheden","Actie"]);
     const vals = sh.getDataRange().getValues();
     let rij = -1;
     for (let i = 1; i < vals.length; i++) {
