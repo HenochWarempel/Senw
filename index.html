@@ -165,6 +165,9 @@ function unlock(){document.body.classList.remove("locked")}
     else{$("#er").textContent="Onjuist wachtwoord";$("#pw").select()}
   });
 })();
+/* ---- font: tekens die het font mist vervangen door de gewone letter ---- */
+const FC=new Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz");
+const ft=s=>[...s].map(c=>{if(c.charCodeAt(0)<128||FC.has(c))return c;const b=c.normalize("NFD")[0];return FC.has(b)?b:c}).join("");
 /* ---- opslag ---- */
 const KEY="sw.doldwaas.v1";
 let S={added:{},pending:[]};
@@ -198,7 +201,7 @@ function card(a){
   return `<article class="card ${o?"own":""}" id="a${a.n}" data-n="${a.n}">
    ${o?'<span class="badge">✓ In bezit</span>':''}${o&&o.copies>1?`<span class="dub">${o.copies}×</span>`:''}
    ${cover(a)}
-   <div class="cb"><div class="no">Nr. ${a.n}${a.y?" · "+esc(a.y):""}</div><button class="ti" data-d="${a.n}">${esc(a.t)}</button>${nt}
+   <div class="cb"><div class="no">Nr. ${a.n}${a.y?" · "+esc(a.y):""}</div><button class="ti" data-d="${a.n}">${esc(ft(a.t))}</button>${nt}
    <div class="ac">${o?`<button class="btn sec" data-e="${a.n}">Bewerken</button>`:`<button class="btn" data-e="${a.n}">＋ Gekocht</button>`}</div></div></article>`;
 }
 function render(){
@@ -236,7 +239,7 @@ function hl(t,v){
 function paintSug(){
   const v=q.value;sugList=suggestions(v);sel=sugList.length?0:-1;
   sug.innerHTML=sugList.map((a,i)=>{const o=own(a.n);
-    return `<button type="button" role="option" aria-selected="${i===sel}" data-i="${i}"><div style="width:36px;height:46px;flex:none;position:relative;border-radius:4px;overflow:hidden;background:linear-gradient(160deg,#d8553b,#a32520);color:#fff;font:400 15px/46px SuskeWiske,system-ui;text-align:center">${a.n}<img style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" loading="lazy" alt="" src="${COVER}${String(a.n).padStart(3,"0")}.gif" data-n="${String(a.n).padStart(3,"0")}" onerror="cvErr(this)"></div><div><div class="t">${hl(a.t,v)}</div><div class="m">Nr. ${a.n} · ${esc(a.y)} · ${o?"✓ In bezit":"Nog niet in bezit"}</div></div></button>`}).join("");
+    return `<button type="button" role="option" aria-selected="${i===sel}" data-i="${i}"><div style="width:36px;height:46px;flex:none;position:relative;border-radius:4px;overflow:hidden;background:linear-gradient(160deg,#d8553b,#a32520);color:#fff;font:400 15px/46px SuskeWiske,system-ui;text-align:center">${a.n}<img style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" loading="lazy" alt="" src="${COVER}${String(a.n).padStart(3,"0")}.gif" data-n="${String(a.n).padStart(3,"0")}" onerror="cvErr(this)"></div><div><div class="t">${hl(ft(a.t),v)}</div><div class="m">Nr. ${a.n} · ${esc(a.y)} · ${o?"✓ In bezit":"Nog niet in bezit"}</div></div></button>`}).join("");
   sug.style.display=sugList.length&&document.activeElement===q?"block":"none";
   q.setAttribute("aria-expanded",sug.style.display==="block");
   // inline aanvullen met de titel
@@ -278,7 +281,7 @@ function openDetail(n){
   const bz=o&&o.note?`<div class="sec"><h3>Bijzonderheden</h3><p>${esc(o.note)}</p></div>`:"";
   const syn=a.s?`<div class="sec"><h3>Synopsis</h3><p>${esc(a.s)}</p></div>`:`<div class="sec"><h3>Synopsis</h3><p class="fine">Geen samenvatting beschikbaar.</p></div>`;
   const st=o?`<span class="fine">✓ In bezit${o.copies>1?" ("+o.copies+" exemplaren)":""}${entry&&entry.date?" · toegevoegd op "+nl(entry.date):""}</span>`:`<span class="fine">Nog niet in bezit</span>`;
-  $("#dlbody").innerHTML=`<div class="det"><div class="dc">${n}<img alt="Omslag van ${esc(a.t)}" src="${COVER}${n3}.gif" data-n="${n3}" onerror="cvErr(this)"></div><div><h2>${esc(a.t)}</h2><div class="fine">Nr. ${a.n}${a.y?" · "+esc(a.y):""}</div>${st}</div></div>
+  $("#dlbody").innerHTML=`<div class="det"><div class="dc">${n}<img alt="Omslag van ${esc(a.t)}" src="${COVER}${n3}.gif" data-n="${n3}" onerror="cvErr(this)"></div><div><h2>${esc(ft(a.t))}</h2><div class="fine">Nr. ${a.n}${a.y?" · "+esc(a.y):""}</div>${st}</div></div>
   ${syn}${bz}
   ${a.y?`<a class="fine" href="https://suskeenwiske.ophetwww.net/albums/4kl/${n3}.php" target="_blank" rel="noopener">Meer over dit album op Suske en Wiske op het WWW ↗</a>`:""}
   <button class="btn" id="de">${o?"Bewerken":"＋ Gekocht"}</button>
@@ -293,7 +296,7 @@ function openAlbum(n){
   const a=CAT.find(x=>x.n===n),o=own(n),isNew=!o;
   let copies=o?o.copies:1;
   const entry=S.added[n];
-  $("#dlbody").innerHTML=`<h2>${esc(a.t)}</h2><div class="fine">Nr. ${a.n} · ${esc(a.y)}</div>
+  $("#dlbody").innerHTML=`<h2>${esc(ft(a.t))}</h2><div class="fine">Nr. ${a.n} · ${esc(a.y)}</div>
    <div class="two"><label>Datum<input type="date" id="fd" value="${(entry&&entry.date)||today()}"></label>
    <label>Aantal exemplaren<div class="stepper"><button type="button" id="mn" aria-label="Minder">−</button><b id="cn">${copies}</b><button type="button" id="pl" aria-label="Meer">+</button></div></label></div>
    <label>Bijzonderheden (waar of met wie gekocht, van wie gekregen…)<textarea id="fn" rows="2" placeholder="Bijv. Gekocht bij stripwinkel Sjors in Dordrecht met Marije">${esc(o?o.note:"")}</textarea></label>
