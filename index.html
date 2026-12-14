@@ -85,9 +85,20 @@ dialog::backdrop{background:rgba(20,10,0,.55)}
 .toast.on{opacity:1}
 .syncbtn{position:relative}
 .dot{position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:9px;background:#f5a623;color:#000;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center;padding:0 4px}
+
+.lock{position:fixed;inset:0;z-index:200;background:var(--red);display:none;align-items:center;justify-content:center;padding:20px}
+body.locked .lock{display:flex}
+body.locked .bar,body.locked main,body.locked .hd p{display:none}
+.lk{background:var(--card);border-radius:20px;padding:24px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow)}
+.lk h2{margin:0;font:400 26px/1.1 "SuskeWiske",system-ui}
+.lk input[type=password]{font:inherit;font-size:18px;height:52px;padding:0 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.lk input:focus{outline:none;border-color:var(--red)}
+.lk label.ck{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.lk .er{color:var(--red);font-size:14px;min-height:18px}
 </style>
 </head>
-<body>
+<body class="locked">
+<div class="lock" id="lock"><form class="lk" id="lkf"><h2>Even inloggen</h2><div class="fine">Deze collectie is beveiligd met een wachtwoord.</div><input type="password" id="pw" autocomplete="current-password" placeholder="Wachtwoord" aria-label="Wachtwoord" autofocus><label class="ck"><input type="checkbox" id="rem" checked> Onthoud op dit apparaat</label><div class="er" id="er" role="alert"></div><button class="btn" type="submit">Openen</button></form></div>
 <header class="hd"><h1>Suske &amp; Wiske en de Doldwaze Database</h1><p>Mijn albums · Vierkleurenreeks</p></header>
 
 <div class="bar"><div class="wrap">
@@ -126,6 +137,21 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const norm=s=>s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim();
 CAT.forEach(a=>a.k=norm(a.t));
 
+const GATE={salt:"03e6ef1469d79ed80bac00cd9a7d6a9a",hash:"69e14fe18ab2de021ea9e52abadb99b8f17780532a2e02c3734e3ebef308e7c9",it:150000};
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+const unhex=h=>new Uint8Array(h.match(/../g).map(x=>parseInt(x,16)));
+async function derive(pw){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveBits"]);return hex(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:unhex(GATE.salt),iterations:GATE.it},k,256))}
+function unlock(){document.body.classList.remove("locked")}
+(async()=>{
+  try{if(localStorage.getItem("sw.unlock")===GATE.hash){unlock();return}}catch(e){}
+  $("#lkf").addEventListener("submit",async ev=>{
+    ev.preventDefault();
+    if(!(window.crypto&&crypto.subtle)){$("#er").textContent="Deze browser kan het wachtwoord niet controleren (open de pagina via https).";return}
+    const d=await derive($("#pw").value);
+    if(d===GATE.hash){try{if($("#rem").checked)localStorage.setItem("sw.unlock",d)}catch(e){}unlock()}
+    else{$("#er").textContent="Onjuist wachtwoord";$("#pw").select()}
+  });
+})();
 /* ---- opslag ---- */
 const KEY="sw.doldwaas.v1";
 let S={added:{},url:"",pending:[]};
